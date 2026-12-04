@@ -1,13 +1,9 @@
 import { cloneElement, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { drawBarberShears, loadShearImage, SHEAR_BLADE, SHEAR_HANDLE } from "@/components/home/barberShears";
+import { drawBarberShears, FINGER, loadShearImages } from "@/components/home/barberShears";
 
-/** Left end of the cut sits lower; the right end sits higher, so the handles rise off the type. */
-const CUT_LEFT = 0.7;
-const CUT_RIGHT = 0.32;
-const DURATION = 4.4;
-
-const UPPER_CLIP = `polygon(0 0, 100% 0, 100% ${CUT_RIGHT * 100}%, 0 ${CUT_LEFT * 100}%)`;
-const LOWER_CLIP = `polygon(0 ${CUT_LEFT * 100}%, 100% ${CUT_RIGHT * 100}%, 100% 100%, 0 100%)`;
+const DURATION = 4.6;
+/** Tips point down, rings point up. */
+const BLADE_DOWN = -Math.PI / 2;
 
 function smoothstep(edge0: number, edge1: number, value: number) {
   const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
@@ -29,33 +25,94 @@ function withoutEntrance(node: ReactNode) {
   return cloneElement(element, { className });
 }
 
-function frameAt(time: number, mobile: boolean) {
-  const peak = mobile ? 18 : 28;
-  const alpha = smoothstep(0.05, 0.35, time) * (1 - smoothstep(2.85, 3.45, time));
-  const slide = (1 - smoothstep(0.05, 0.7, time)) * 0.16 + smoothstep(2.85, 3.45, time) * 0.2;
-  const close = smoothstep(0.7, 1.7, time);
-  const open = 0.2 * (1 - close) + 0.015 * close;
-  const bite = smoothstep(0.35, 1, close);
-  const shut = 1 - smoothstep(3.45, DURATION, time);
-  const gap = peak * bite * (time < 3.45 ? 1 : shut);
-  return { alpha, slide, open, gap };
+interface Ink {
+  top: number;
+  bottom: number;
+  cutX: number;
+}
+
+function measureInk(h1: HTMLElement, box: DOMRect): Ink {
+  const glyphs: DOMRect[] = [];
+  const walker = document.createTreeWalker(h1, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const text = node.textContent ?? "";
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === " " || text[i] === "\n") continue;
+      const range = document.createRange();
+      range.setStart(node, i);
+      range.setEnd(node, i + 1);
+      const rect = range.getBoundingClientRect();
+      if (rect.width > 0.5 && rect.height > 0.5) glyphs.push(rect);
+    }
+  }
+
+  if (glyphs.length === 0) {
+    return { top: 0, bottom: box.height, cutX: box.width * 0.28 };
+  }
+
+  const top = Math.min(...glyphs.map((glyph) => glyph.top)) - box.top;
+  const bottom = Math.max(...glyphs.map((glyph) => glyph.bottom)) - box.top;
+  const lines: DOMRect[][] = [];
+  for (const glyph of glyphs) {
+    const line = lines.find((entry) => Math.abs(entry[0].top - glyph.top) < 8);
+    if (line) line.push(glyph);
+    else lines.push([glyph]);
+  }
+  lines.sort((a, b) => a[0].top - b[0].top);
+
+  let cutX = box.width * 0.28;
+  if (lines.length >= 2) {
+    const upper = lines[0];
+    const lower = lines[1];
+    let best: { score: number; x: number } | null = null;
+    for (const glyph of lower) {
+      const mid = (glyph.left + glyph.right) / 2;
+      const hitsUpper = upper.some((other) => mid > other.left + 1 && mid < other.right - 1);
+      if (!hitsUpper) continue;
+      const lowerMid = (lower[0].left + lower[lower.length - 1].right) / 2;
+      const score = Math.abs(mid - lowerMid);
+      if (!best || score < best.score) best = { score, x: mid - box.left };
+    }
+    if (best) cutX = best.x;
+  }
+
+  return { top, bottom, cutX };
+}
+
+function frameAt(time: number, peak: number) {
+  const descend = smoothstep(0.45, 1.35, time);
+  const rise = smoothstep(2.45, 3.2, time);
+  const depth = descend * (1 - rise);
+  const fadeIn = smoothstep(0.05, 0.32, time);
+  const fadeOut = 1 - smoothstep(4.05, DURATION, time);
+  const open = 0.46 * (1 - depth) + 0.07 * depth;
+  const gapIn = smoothstep(0.32, 1.15, time);
+  const gapOut = 1 - smoothstep(3.25, 4.05, time);
+  return {
+    alpha: fadeIn * fadeOut,
+    depth,
+    open,
+    gap: peak * gapIn * gapOut,
+  };
 }
 
 const HeadlineCut = ({ children }: { children: ReactNode }) => {
   const boxRef = useRef<HTMLDivElement>(null);
-  const topRef = useRef<HTMLDivElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const leftRef = useRef<HTMLDivElement>(null);
+  const rightRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gapRef = useRef(0);
-  const normalRef = useRef({ x: 0.35, y: -0.94 });
+  const cutRef = useRef(0.3);
   const playingRef = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [split, setSplit] = useState(false);
+  const [cutPct, setCutPct] = useState(30);
 
   useEffect(() => {
     const box = boxRef.current;
     if (!box || prefersReducedMotion()) return;
-    loadShearImage();
+    loadShearImages();
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let timer = 0;
@@ -103,11 +160,17 @@ const HeadlineCut = ({ children }: { children: ReactNode }) => {
     if (!playing) return;
     const box = boxRef.current;
     const canvas = canvasRef.current;
-    if (!box || !canvas) return;
+    const h1 = box?.querySelector("h1");
+    if (!box || !canvas || !h1) return;
 
     const context = canvas.getContext("2d");
     if (!context) return;
-    const shear = loadShearImage();
+    loadShearImages();
+
+    const rect = box.getBoundingClientRect();
+    const ink = measureInk(h1, rect);
+    cutRef.current = ink.cutX / rect.width;
+    setCutPct((ink.cutX / rect.width) * 100);
 
     let raf = 0;
     let last = performance.now();
@@ -122,32 +185,39 @@ const HeadlineCut = ({ children }: { children: ReactNode }) => {
 
       elapsed += Math.min(0.05, (now - last) / 1000);
       last = now;
+
       const mobile = window.matchMedia("(max-width: 767px)").matches;
-      const frame = frameAt(elapsed, mobile);
+      const current = box.getBoundingClientRect();
+      const width = current.width;
+      const height = current.height;
+      const peak = mobile ? 20 : 34;
+      const frame = frameAt(elapsed, peak);
       gapRef.current = frame.gap;
 
-      const rect = box.getBoundingClientRect();
-      const width = rect.width;
-      const height = rect.height;
+      if (leftRef.current) leftRef.current.style.transform = `translateX(${-frame.gap}px)`;
+      if (rightRef.current) rightRef.current.style.transform = `translateX(${frame.gap}px)`;
+
       if (width > 2 && height > 2) {
-        const dx = width;
-        const dy = (CUT_RIGHT - CUT_LEFT) * height;
-        const span = Math.hypot(dx, dy) || 1;
-        const normal = { x: dy / span, y: -dx / span };
-        normalRef.current = normal;
-        const angle = Math.atan2(dy, dx);
+        const cutX = cutRef.current * width;
+        const header = document.querySelector("header")?.getBoundingClientRect();
+        const headerBottom = header?.bottom ?? 96;
+        const glyphTop = ink.top;
+        const glyphBottom = ink.bottom;
+        const inkHeight = Math.max(40, glyphBottom - glyphTop);
+        const roomAbove = current.top + glyphTop - headerBottom - 14;
+        const handleRatio = FINGER.handle / FINGER.blade;
+        const openDrop = Math.cos(0.46);
+        // The whole open pair has to fit above the letters, and the rings must stay below the header.
+        const bladeLength = Math.max(56, Math.min(inkHeight * 0.95, (roomAbove - 18) / (handleRatio + openDrop)));
+        const handleLength = bladeLength * handleRatio;
+        const hoverLift = bladeLength * openDrop + 16;
+        const pivotY = glyphTop - hoverLift * (1 - frame.depth) - 4;
+        const pivotX = cutX;
 
-        if (topRef.current && bottomRef.current) {
-          topRef.current.style.transform = `translate(${normal.x * frame.gap}px, ${normal.y * frame.gap}px)`;
-          bottomRef.current.style.transform = `translate(${-normal.x * frame.gap}px, ${-normal.y * frame.gap}px)`;
-        }
-
-        const total = mobile ? Math.min(156, width * 0.5) : Math.min(236, width * 0.46);
-        const scale = total / (SHEAR_BLADE + SHEAR_HANDLE);
-        const blade = SHEAR_BLADE * scale;
-        const bleed = total * 1.05;
-        const cssW = width + bleed * 2;
-        const cssH = height + bleed * 2;
+        const bleedX = Math.max(120, handleLength);
+        const bleedY = Math.max(handleLength + hoverLift + 36, 160);
+        const cssW = width + bleedX * 2;
+        const cssH = height + bleedY + 24;
         const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.5);
         const nextW = Math.round(cssW * dpr);
         const nextH = Math.round(cssH * dpr);
@@ -155,43 +225,28 @@ const HeadlineCut = ({ children }: { children: ReactNode }) => {
           canvas.width = nextW;
           canvas.height = nextH;
         }
-        canvas.style.left = `${-bleed}px`;
-        canvas.style.top = `${-bleed}px`;
+        canvas.style.left = `${-bleedX}px`;
+        canvas.style.top = `${-bleedY}px`;
         canvas.style.width = `${cssW}px`;
         canvas.style.height = `${cssH}px`;
 
         context.setTransform(dpr, 0, 0, dpr, 0, 0);
         context.clearRect(0, 0, cssW, cssH);
-
-        const along = width * (mobile ? 0.62 : 0.9) + frame.slide * blade * 0.22;
-        let pivotX = along;
-        let pivotY = CUT_LEFT * height + ((CUT_RIGHT - CUT_LEFT) * height * pivotX) / width;
-        const handle = SHEAR_HANDLE * scale;
-        const handleX = Math.cos(angle);
-        const handleY = Math.sin(angle);
-        const ringReach = handle * 0.95;
-        const ringRadius = handle * 0.36;
-        const screenX = rect.left + pivotX;
-        const screenY = rect.top + pivotY;
-        const ringRight = screenX + handleX * ringReach + ringRadius;
-        const ringLeft = screenX + handleX * ringReach - ringRadius;
-        const ringTop = screenY + handleY * ringReach - ringRadius;
-        const tipX = screenX - handleX * blade;
-        const margin = 14;
-        if (ringRight > window.innerWidth - margin) pivotX -= ringRight - (window.innerWidth - margin);
-        if (ringLeft < margin) pivotX += margin - ringLeft;
-        if (tipX < margin) pivotX += margin - tipX;
-        if (ringTop < margin) pivotY += margin - ringTop;
-        pivotY = Math.min(height * 0.9, Math.max(height * 0.12, pivotY));
+        context.save();
+        context.beginPath();
+        context.rect(0, 0, cssW, Math.max(0, bleedY + glyphTop - 2));
+        context.rect(bleedX + cutX - frame.gap, bleedY + glyphTop - 2, Math.max(frame.gap * 2, 0), height + 30);
+        context.clip();
 
         drawBarberShears(context, {
-          x: bleed + pivotX,
-          y: bleed + pivotY,
-          angle,
+          x: bleedX + pivotX,
+          y: bleedY + pivotY,
+          angle: BLADE_DOWN,
           open: frame.open,
-          scale,
-          alpha: shear.complete ? frame.alpha : 0,
+          bladeLength,
+          alpha: frame.alpha,
         });
+        context.restore();
       }
 
       if (elapsed >= DURATION) {
@@ -203,7 +258,7 @@ const HeadlineCut = ({ children }: { children: ReactNode }) => {
       }
 
       const wantSplit = frame.gap > 0.8;
-      setSplit((current) => (current === wantSplit ? current : wantSplit));
+      setSplit((value) => (value === wantSplit ? value : wantSplit));
       raf = requestAnimationFrame(loop);
     };
 
@@ -211,9 +266,10 @@ const HeadlineCut = ({ children }: { children: ReactNode }) => {
     return () => cancelAnimationFrame(raf);
   }, [playing]);
 
-  const shift = `translate(${normalRef.current.x * gapRef.current}px, ${normalRef.current.y * gapRef.current}px)`;
-  const opposite = `translate(${-normalRef.current.x * gapRef.current}px, ${-normalRef.current.y * gapRef.current}px)`;
+  const gap = gapRef.current;
   const copy = withoutEntrance(children);
+  const leftClip = `inset(0 ${100 - cutPct}% 0 0)`;
+  const rightClip = `inset(0 0 0 ${cutPct}%)`;
 
   return (
     <div ref={boxRef} className="relative">
@@ -221,25 +277,25 @@ const HeadlineCut = ({ children }: { children: ReactNode }) => {
       {split && (
         <>
           <div
-            ref={bottomRef}
+            ref={leftRef}
             aria-hidden
             className="pointer-events-none absolute inset-0"
-            style={{ clipPath: LOWER_CLIP, transform: opposite }}
+            style={{ clipPath: leftClip, transform: `translateX(${-gap}px)` }}
           >
             {copy}
           </div>
           <div
-            ref={topRef}
+            ref={rightRef}
             aria-hidden
             className="pointer-events-none absolute inset-0"
-            style={{ clipPath: UPPER_CLIP, transform: shift }}
+            style={{ clipPath: rightClip, transform: `translateX(${gap}px)` }}
           >
             {copy}
           </div>
         </>
       )}
       {playing && (
-        <canvas ref={canvasRef} className="pointer-events-none absolute z-20 overflow-visible" aria-hidden />
+        <canvas ref={canvasRef} className="pointer-events-none absolute z-20" aria-hidden />
       )}
     </div>
   );

@@ -1,86 +1,103 @@
-import shearUrl from "@/assets/barber-shear-half.png";
+import fingerUrl from "@/assets/barber-shear-finger.png";
+import thumbUrl from "@/assets/barber-shear-thumb.png";
 
-/** Pivot of the photographed blade, in sprite pixels. */
-export const SHEAR_PIVOT = { x: 616, y: 366 };
-/** Blade length and handle length in the same sprite, used to scale the photo. */
-export const SHEAR_BLADE = 536;
-export const SHEAR_HANDLE = 461;
+/** Photographed barber-shear halves. Distances are sprite pixels from the pivot. */
+export const FINGER = { pivotX: 935, pivotY: 635, blade: 615, handle: 590 };
+export const THUMB = { pivotX: 934, pivotY: 637, blade: 610, handle: 503 };
 
-let shearImage: HTMLImageElement | null = null;
+const images: { finger: HTMLImageElement | null; thumb: HTMLImageElement | null } = {
+  finger: null,
+  thumb: null,
+};
 
-export function loadShearImage() {
-  if (!shearImage) {
-    shearImage = new Image();
-    shearImage.src = shearUrl;
+export function loadShearImages() {
+  if (!images.finger) {
+    images.finger = new Image();
+    images.finger.src = fingerUrl;
   }
-  return shearImage;
+  if (!images.thumb) {
+    images.thumb = new Image();
+    images.thumb.src = thumbUrl;
+  }
+  return images;
+}
+
+export function shearsReady() {
+  return Boolean(
+    images.finger?.complete &&
+      images.finger.naturalWidth > 0 &&
+      images.thumb?.complete &&
+      images.thumb.naturalWidth > 0,
+  );
 }
 
 export interface ShearsPose {
   x: number;
   y: number;
-  /** Canvas rotation of the closed blades. The tip points along this angle. */
+  /** Closed-blade angle. Negative pi/2 points the tips down and the rings up. */
   angle: number;
-  /** How far each blade sits off the cut, in radians. */
   open: number;
-  scale: number;
+  /** On-screen blade length. Each photo is scaled so its blade matches. */
+  bladeLength: number;
   alpha: number;
 }
 
 function drawHalf(
   ctx: CanvasRenderingContext2D,
   image: HTMLImageElement,
+  pivotX: number,
+  pivotY: number,
   pose: ShearsPose,
   rotation: number,
-  side: 1 | -1,
+  blade: number,
   shadow: boolean,
 ) {
-  const shift = 8 * side;
+  const scale = pose.bladeLength / blade;
   ctx.save();
-  ctx.translate(
-    pose.x - Math.sin(pose.angle) * shift + (shadow ? 4 : 0),
-    pose.y + Math.cos(pose.angle) * shift + (shadow ? 7 : 0),
-  );
+  ctx.translate(pose.x + (shadow ? 5 : 0), pose.y + (shadow ? 9 : 0));
   ctx.rotate(rotation);
-  ctx.scale(pose.scale, pose.scale);
-  ctx.globalAlpha = shadow ? pose.alpha * 0.38 : pose.alpha;
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = shadow ? pose.alpha * 0.42 : pose.alpha;
   if (shadow) ctx.filter = "brightness(0)";
-  ctx.drawImage(image, -SHEAR_PIVOT.x, -SHEAR_PIVOT.y);
+  else ctx.filter = "brightness(1.28) contrast(1.12)";
+  ctx.drawImage(image, -pivotX, -pivotY);
   ctx.restore();
 }
 
 function drawScrew(ctx: CanvasRenderingContext2D, pose: ShearsPose) {
-  const radius = Math.max(3.4, 22 * pose.scale);
+  const radius = Math.max(3.2, pose.bladeLength * 0.045);
   ctx.save();
   ctx.globalAlpha = pose.alpha;
   ctx.translate(pose.x, pose.y);
-  const cap = ctx.createRadialGradient(-radius * 0.35, -radius * 0.4, radius * 0.1, 0, 0, radius);
-  cap.addColorStop(0, "#ffffff");
-  cap.addColorStop(0.5, "#cfcfcf");
-  cap.addColorStop(1, "#5e5e5e");
+  const cap = ctx.createRadialGradient(-radius * 0.3, -radius * 0.35, radius * 0.15, 0, 0, radius);
+  cap.addColorStop(0, "#f4f4f4");
+  cap.addColorStop(0.55, "#bdbdbd");
+  cap.addColorStop(1, "#4a4a4a");
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.fillStyle = cap;
   ctx.fill();
-  ctx.strokeStyle = "#2a2a2a";
-  ctx.lineWidth = Math.max(0.7, radius * 0.14);
+  ctx.strokeStyle = "#2c2c2c";
+  ctx.lineWidth = Math.max(0.6, radius * 0.16);
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(-radius * 0.58, radius * 0.06);
-  ctx.lineTo(radius * 0.58, -radius * 0.06);
+  ctx.moveTo(-radius * 0.55, radius * 0.08);
+  ctx.lineTo(radius * 0.55, -radius * 0.08);
   ctx.stroke();
   ctx.restore();
 }
 
 export function drawBarberShears(ctx: CanvasRenderingContext2D, pose: ShearsPose) {
-  const image = shearImage;
-  if (!image || !image.complete || image.naturalWidth === 0 || pose.alpha <= 0.01) return;
+  if (!shearsReady() || pose.alpha <= 0.01) return;
+  const finger = images.finger;
+  const thumb = images.thumb;
+  if (!finger || !thumb) return;
 
   const lower = pose.angle + pose.open;
   const upper = pose.angle - pose.open;
-  drawHalf(ctx, image, pose, lower, 1, true);
-  drawHalf(ctx, image, pose, upper, -1, true);
-  drawHalf(ctx, image, pose, lower, 1, false);
-  drawHalf(ctx, image, pose, upper, -1, false);
+  drawHalf(ctx, thumb, THUMB.pivotX, THUMB.pivotY, pose, lower, THUMB.blade, true);
+  drawHalf(ctx, finger, FINGER.pivotX, FINGER.pivotY, pose, upper, FINGER.blade, true);
+  drawHalf(ctx, thumb, THUMB.pivotX, THUMB.pivotY, pose, lower, THUMB.blade, false);
+  drawHalf(ctx, finger, FINGER.pivotX, FINGER.pivotY, pose, upper, FINGER.blade, false);
   drawScrew(ctx, pose);
 }
