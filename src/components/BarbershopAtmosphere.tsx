@@ -2,16 +2,16 @@ import { useEffect, useRef } from "react";
 
 /**
  * Hero background for Barbearia Paradise.
- * Warm charcoal, lamp glow, slow gold dust, and an occasional razor-edge glint.
+ * Neutral charcoal, soft gray light, and slow gray dust.
  * Static when the visitor prefers reduced motion or data saver.
  */
 
-const BASE = "#1f1c18";
+const BASE = "#111111";
 const LAMP = { x: 0.62, y: 0.24 };
 const SCONCE = { x: 0.18, y: 0.18 };
 const MIRROR = 0.6;
 
-const SPECK_COLORS = ["#f4e4c4", "#e8c98a", "#f7edd6", "#d4b06a"];
+const SPECK_COLORS = ["#f5f5f5", "#d4d4d4", "#ffffff", "#a3a3a3"];
 
 type MoteKind = "speck" | "soft" | "bokeh";
 
@@ -27,16 +27,6 @@ interface Mote {
   alpha: number;
   kind: MoteKind;
   color: string;
-}
-
-interface Glint {
-  start: number;
-  duration: number;
-  x: number;
-  travel: number;
-  y: number;
-  angle: number;
-  length: number;
 }
 
 interface Budget {
@@ -136,7 +126,7 @@ function makeSprite(size: number, inner: string, mid: string) {
   const glow = ctx.createRadialGradient(radius, radius, 0, radius, radius, radius);
   glow.addColorStop(0, inner);
   glow.addColorStop(0.42, mid);
-  glow.addColorStop(1, "rgba(196, 148, 82, 0)");
+  glow.addColorStop(1, "rgba(160, 160, 160, 0)");
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, size, size);
   return canvas;
@@ -151,10 +141,10 @@ function makeGrain() {
   const image = ctx.createImageData(128, 128);
   const data = image.data;
   for (let i = 0; i < data.length; i += 4) {
-    const shade = 90 + Math.random() * 70;
-    data[i] = shade + 18;
+    const shade = 100 + Math.random() * 80;
+    data[i] = shade;
     data[i + 1] = shade;
-    data[i + 2] = shade - 28;
+    data[i + 2] = shade;
     data[i + 3] = 28;
   }
   ctx.putImageData(image, 0, 0);
@@ -165,19 +155,19 @@ function paintAtmosphere(ctx: CanvasRenderingContext2D, width: number, height: n
   ctx.fillStyle = BASE;
   ctx.fillRect(0, 0, width, height);
 
-  const wood = ctx.createLinearGradient(0, 0, 0, height);
-  wood.addColorStop(0, "rgba(54, 42, 30, 0.45)");
-  wood.addColorStop(0.42, "rgba(38, 31, 24, 0.08)");
-  wood.addColorStop(1, "rgba(16, 13, 10, 0.55)");
-  ctx.fillStyle = wood;
+  const wash = ctx.createLinearGradient(0, 0, 0, height);
+  wash.addColorStop(0, "rgba(42, 42, 42, 0.55)");
+  wash.addColorStop(0.42, "rgba(28, 28, 28, 0.08)");
+  wash.addColorStop(1, "rgba(8, 8, 8, 0.62)");
+  ctx.fillStyle = wash;
   ctx.fillRect(0, 0, width, height);
 
   const reach = Math.max(width, height);
   const lamp = ctx.createRadialGradient(width * LAMP.x, height * LAMP.y, 0, width * LAMP.x, height * LAMP.y, reach * 0.48);
-  lamp.addColorStop(0, "rgba(236, 204, 150, 0.34)");
-  lamp.addColorStop(0.22, "rgba(196, 146, 82, 0.14)");
-  lamp.addColorStop(0.5, "rgba(120, 82, 46, 0.05)");
-  lamp.addColorStop(1, "rgba(31, 28, 24, 0)");
+  lamp.addColorStop(0, "rgba(255, 255, 255, 0.28)");
+  lamp.addColorStop(0.22, "rgba(186, 186, 186, 0.12)");
+  lamp.addColorStop(0.5, "rgba(90, 90, 90, 0.05)");
+  lamp.addColorStop(1, "rgba(17, 17, 17, 0)");
   ctx.fillStyle = lamp;
   ctx.fillRect(0, 0, width, height);
 
@@ -189,18 +179,18 @@ function paintAtmosphere(ctx: CanvasRenderingContext2D, width: number, height: n
     height * SCONCE.y,
     reach * 0.28,
   );
-  sconce.addColorStop(0, "rgba(214, 168, 108, 0.2)");
-  sconce.addColorStop(0.45, "rgba(150, 104, 58, 0.06)");
-  sconce.addColorStop(1, "rgba(31, 28, 24, 0)");
+  sconce.addColorStop(0, "rgba(220, 220, 220, 0.16)");
+  sconce.addColorStop(0.45, "rgba(120, 120, 120, 0.05)");
+  sconce.addColorStop(1, "rgba(17, 17, 17, 0)");
   ctx.fillStyle = sconce;
   ctx.fillRect(0, 0, width, height);
 
   const mirrorY = height * MIRROR;
   const sheen = ctx.createLinearGradient(0, mirrorY - height * 0.05, 0, height);
-  sheen.addColorStop(0, "rgba(232, 200, 150, 0)");
-  sheen.addColorStop(0.08, "rgba(212, 170, 112, 0.05)");
-  sheen.addColorStop(0.35, "rgba(160, 116, 70, 0.035)");
-  sheen.addColorStop(1, "rgba(20, 16, 12, 0)");
+  sheen.addColorStop(0, "rgba(255, 255, 255, 0)");
+  sheen.addColorStop(0.08, "rgba(210, 210, 210, 0.05)");
+  sheen.addColorStop(0.35, "rgba(140, 140, 140, 0.04)");
+  sheen.addColorStop(1, "rgba(0, 0, 0, 0)");
   ctx.fillStyle = sheen;
   ctx.fillRect(0, mirrorY - height * 0.05, width, height);
 
@@ -212,8 +202,8 @@ function paintAtmosphere(ctx: CanvasRenderingContext2D, width: number, height: n
     mirrorY + height * 0.16,
     reach * 0.26,
   );
-  reflected.addColorStop(0, "rgba(212, 168, 108, 0.09)");
-  reflected.addColorStop(1, "rgba(31, 28, 24, 0)");
+  reflected.addColorStop(0, "rgba(200, 200, 200, 0.08)");
+  reflected.addColorStop(1, "rgba(17, 17, 17, 0)");
   ctx.fillStyle = reflected;
   ctx.fillRect(0, mirrorY, width, height - mirrorY);
 
@@ -226,7 +216,7 @@ function paintAtmosphere(ctx: CanvasRenderingContext2D, width: number, height: n
     reach * 0.72,
   );
   vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
-  vignette.addColorStop(1, "rgba(12, 9, 7, 0.5)");
+  vignette.addColorStop(1, "rgba(0, 0, 0, 0.55)");
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, width, height);
 
@@ -314,126 +304,6 @@ function drawDust(
   ctx.restore();
 }
 
-function heroBand(canvas: HTMLCanvasElement, height: number) {
-  const section = canvas.closest("section");
-  const header = document.querySelector("header");
-  const headline = section?.querySelector("h1");
-  const paragraph = section?.querySelector("p");
-  const headerBottom = header?.getBoundingClientRect().bottom ?? 88;
-  const textTop = headline?.getBoundingClientRect().top ?? height * 0.34;
-  const textBottom = paragraph?.getBoundingClientRect().bottom ?? headline?.getBoundingClientRect().bottom ?? height * 0.62;
-  return {
-    top: headerBottom + 16,
-    bottom: textTop - 22,
-    textBottom,
-  };
-}
-
-function spawnGlint(time: number, canvas: HTMLCanvasElement, width: number, height: number): Glint {
-  const band = heroBand(canvas, height);
-  const room = Math.max(24, band.bottom - band.top);
-  const mobile = width < 768;
-  let angle = 0.34 + Math.random() * 0.16;
-  let length = (mobile ? 118 : 200) + Math.random() * (mobile ? 24 : 48);
-  const span = () => length * Math.sin(angle);
-  if (span() > room * 0.88) {
-    length = Math.max(mobile ? 84 : 108, (room * 0.88) / Math.sin(angle));
-  }
-  if (span() > room * 0.88) {
-    angle = Math.asin(Math.min(0.9, (room * 0.88) / length));
-  }
-
-  return {
-    start: time,
-    duration: 1.15 + Math.random() * 0.25,
-    x: 0.38 + Math.random() * 0.26,
-    travel: 0.06 + Math.random() * 0.04,
-    y: (band.top + band.bottom) / 2 / height,
-    angle: -angle,
-    length,
-  };
-}
-
-function strokeBlade(
-  ctx: CanvasRenderingContext2D,
-  length: number,
-  envelope: number,
-  travel: number,
-) {
-  ctx.lineCap = "round";
-  ctx.shadowColor = `rgba(255, 214, 150, ${0.55 * envelope})`;
-  ctx.shadowBlur = 14;
-
-  ctx.strokeStyle = `rgba(212, 164, 96, ${0.28 * envelope})`;
-  ctx.lineWidth = 7;
-  ctx.beginPath();
-  ctx.moveTo(-length / 2, 0);
-  ctx.lineTo(length / 2, 0);
-  ctx.stroke();
-
-  const body = ctx.createLinearGradient(-length / 2, 0, length / 2, 0);
-  body.addColorStop(0, "rgba(196, 146, 78, 0)");
-  body.addColorStop(0.12, `rgba(214, 168, 102, ${0.45 * envelope})`);
-  body.addColorStop(0.5, `rgba(244, 214, 160, ${0.9 * envelope})`);
-  body.addColorStop(0.88, `rgba(214, 168, 102, ${0.45 * envelope})`);
-  body.addColorStop(1, "rgba(196, 146, 78, 0)");
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = body;
-  ctx.lineWidth = 1.35;
-  ctx.stroke();
-
-  const sparkX = -length / 2 + length * travel;
-  const spark = ctx.createRadialGradient(sparkX, 0, 0, sparkX, 0, 14);
-  spark.addColorStop(0, `rgba(255, 250, 242, ${0.95 * envelope})`);
-  spark.addColorStop(0.35, `rgba(255, 224, 170, ${0.45 * envelope})`);
-  spark.addColorStop(1, "rgba(255, 214, 150, 0)");
-  ctx.fillStyle = spark;
-  ctx.beginPath();
-  ctx.arc(sparkX, 0, 14, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = `rgba(255, 252, 246, ${0.95 * envelope})`;
-  ctx.lineWidth = 1.05;
-  ctx.beginPath();
-  ctx.moveTo(sparkX - length * 0.16, 0);
-  ctx.lineTo(sparkX + length * 0.1, 0);
-  ctx.stroke();
-}
-
-function drawGlint(
-  ctx: CanvasRenderingContext2D,
-  canvas: HTMLCanvasElement,
-  width: number,
-  height: number,
-  glint: Glint,
-  time: number,
-) {
-  const t = (time - glint.start) / glint.duration;
-  if (t <= 0 || t >= 1) return;
-
-  const ease = t * t * (3 - 2 * t);
-  const envelope = Math.sin(Math.PI * t);
-  const x = (glint.x + (ease - 0.5) * glint.travel) * width;
-  const y = glint.y * height;
-
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(glint.angle + Math.sin(t * Math.PI) * 0.04);
-  strokeBlade(ctx, glint.length, envelope, ease);
-  ctx.restore();
-
-  const reflectedY = (MIRROR + (MIRROR - glint.y) * 0.45) * height;
-  const { textBottom } = heroBand(canvas, height);
-  if (reflectedY > textBottom + 28 && reflectedY < height - 8) {
-    ctx.save();
-    ctx.translate(x, reflectedY);
-    ctx.rotate(-glint.angle);
-    ctx.globalAlpha = 0.22;
-    strokeBlade(ctx, glint.length * 0.85, envelope * 0.35, ease);
-    ctx.restore();
-  }
-}
-
 const BarbershopAtmosphere = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -446,8 +316,8 @@ const BarbershopAtmosphere = () => {
     const rand = mulberry32(0x1f1c18);
     const grain = makeGrain();
     const sprites = {
-      soft: makeSprite(48, "rgba(244, 220, 176, 0.95)", "rgba(214, 168, 96, 0.28)"),
-      bokeh: makeSprite(96, "rgba(236, 206, 154, 0.55)", "rgba(196, 146, 82, 0.16)"),
+      soft: makeSprite(48, "rgba(245, 245, 245, 0.9)", "rgba(176, 176, 176, 0.28)"),
+      bokeh: makeSprite(96, "rgba(230, 230, 230, 0.5)", "rgba(150, 150, 150, 0.16)"),
     };
 
     const mobileQuery = window.matchMedia("(max-width: 767px)");
@@ -460,8 +330,6 @@ const BarbershopAtmosphere = () => {
     let dpr = 1;
     let atmosphere: HTMLCanvasElement | null = null;
     let time = 0;
-    let glint: Glint | null = null;
-    let nextGlint = 4.2;
     let raf = 0;
     let lastDraw = 0;
     let onScreen = true;
@@ -507,15 +375,13 @@ const BarbershopAtmosphere = () => {
           height * LAMP.y,
           Math.max(width, height) * 0.32,
         );
-        glow.addColorStop(0, `rgba(236, 204, 152, ${0.035 + pulse * 0.04})`);
-        glow.addColorStop(1, "rgba(236, 204, 152, 0)");
+        glow.addColorStop(0, `rgba(255, 255, 255, ${0.04 + pulse * 0.045})`);
+        glow.addColorStop(1, "rgba(255, 255, 255, 0)");
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, width, height);
       }
 
       drawDust(ctx, motes, width, height, still ? 0.8 : time, sprites);
-
-      if (!still && glint) drawGlint(ctx, canvas, width, height, glint, time);
     };
 
     const stop = () => {
@@ -531,13 +397,6 @@ const BarbershopAtmosphere = () => {
       lastDraw = now;
       time += dt;
       stepMotes(motes, dt, time);
-
-      if (!glint && time >= nextGlint) glint = spawnGlint(time, canvas, width, height);
-      if (glint && time > glint.start + glint.duration) {
-        glint = null;
-        nextGlint = time + 11 + Math.random() * 5;
-      }
-
       render(false);
     };
 
