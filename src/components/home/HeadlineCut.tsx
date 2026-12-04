@@ -1,9 +1,10 @@
 import { cloneElement, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { drawBarberShears } from "@/components/home/barberShears";
+import { drawBarberShears, loadShearImage, SHEAR_BLADE, SHEAR_HANDLE } from "@/components/home/barberShears";
 
-const CUT_LEFT = 0.3;
-const CUT_RIGHT = 0.72;
-const DURATION = 4.25;
+/** Left end of the cut sits lower; the right end sits higher, so the handles rise off the type. */
+const CUT_LEFT = 0.7;
+const CUT_RIGHT = 0.32;
+const DURATION = 4.4;
 
 const UPPER_CLIP = `polygon(0 0, 100% 0, 100% ${CUT_RIGHT * 100}%, 0 ${CUT_LEFT * 100}%)`;
 const LOWER_CLIP = `polygon(0 ${CUT_LEFT * 100}%, 100% ${CUT_RIGHT * 100}%, 100% 100%, 0 100%)`;
@@ -29,12 +30,12 @@ function withoutEntrance(node: ReactNode) {
 }
 
 function frameAt(time: number, mobile: boolean) {
-  const peak = mobile ? 8 : 15;
-  const alpha = smoothstep(0.08, 0.45, time) * (1 - smoothstep(2.7, 3.45, time));
-  const slide = (1 - smoothstep(0.05, 0.95, time)) * 0.42 + smoothstep(2.7, 3.5, time) * 0.7;
-  const close = smoothstep(0.95, 2.35, time);
-  const open = 0.46 * (1 - close) + 0.012 * close;
-  const bite = smoothstep(0.58, 1, close);
+  const peak = mobile ? 18 : 28;
+  const alpha = smoothstep(0.05, 0.35, time) * (1 - smoothstep(2.85, 3.45, time));
+  const slide = (1 - smoothstep(0.05, 0.7, time)) * 0.16 + smoothstep(2.85, 3.45, time) * 0.2;
+  const close = smoothstep(0.7, 1.7, time);
+  const open = 0.2 * (1 - close) + 0.015 * close;
+  const bite = smoothstep(0.35, 1, close);
   const shut = 1 - smoothstep(3.45, DURATION, time);
   const gap = peak * bite * (time < 3.45 ? 1 : shut);
   return { alpha, slide, open, gap };
@@ -54,6 +55,7 @@ const HeadlineCut = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const box = boxRef.current;
     if (!box || prefersReducedMotion()) return;
+    loadShearImage();
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let timer = 0;
@@ -105,6 +107,7 @@ const HeadlineCut = ({ children }: { children: ReactNode }) => {
 
     const context = canvas.getContext("2d");
     if (!context) return;
+    const shear = loadShearImage();
 
     let raf = 0;
     let last = performance.now();
@@ -139,12 +142,12 @@ const HeadlineCut = ({ children }: { children: ReactNode }) => {
           bottomRef.current.style.transform = `translate(${-normal.x * frame.gap}px, ${-normal.y * frame.gap}px)`;
         }
 
-        const blade = Math.max(width * 1.14, mobile ? 250 : 440);
-        const bleedLeft = blade * 0.22;
-        const bleedRight = blade * 0.9;
-        const bleedY = Math.max(height, blade * 0.42);
-        const cssW = bleedLeft + width + bleedRight;
-        const cssH = bleedY * 2 + height;
+        const total = mobile ? Math.min(156, width * 0.5) : Math.min(236, width * 0.46);
+        const scale = total / (SHEAR_BLADE + SHEAR_HANDLE);
+        const blade = SHEAR_BLADE * scale;
+        const bleed = total * 1.05;
+        const cssW = width + bleed * 2;
+        const cssH = height + bleed * 2;
         const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.5);
         const nextW = Math.round(cssW * dpr);
         const nextH = Math.round(cssH * dpr);
@@ -152,43 +155,42 @@ const HeadlineCut = ({ children }: { children: ReactNode }) => {
           canvas.width = nextW;
           canvas.height = nextH;
         }
-        canvas.style.left = `${-bleedLeft}px`;
-        canvas.style.top = `${-bleedY}px`;
+        canvas.style.left = `${-bleed}px`;
+        canvas.style.top = `${-bleed}px`;
         canvas.style.width = `${cssW}px`;
         canvas.style.height = `${cssH}px`;
 
         context.setTransform(dpr, 0, 0, dpr, 0, 0);
         context.clearRect(0, 0, cssW, cssH);
 
-        if (frame.gap > 0.6) {
-          const y0 = CUT_LEFT * height;
-          const y1 = CUT_RIGHT * height;
-          context.save();
-          context.translate(bleedLeft, bleedY);
-          context.lineWidth = mobile ? 1 : 1.35;
-          context.strokeStyle = "rgba(255, 255, 255, 0.82)";
-          context.beginPath();
-          context.moveTo(normal.x * frame.gap, y0 + normal.y * frame.gap);
-          context.lineTo(width + normal.x * frame.gap, y1 + normal.y * frame.gap);
-          context.stroke();
-          context.strokeStyle = "rgba(190, 190, 190, 0.6)";
-          context.beginPath();
-          context.moveTo(-normal.x * frame.gap, y0 - normal.y * frame.gap);
-          context.lineTo(width - normal.x * frame.gap, y1 - normal.y * frame.gap);
-          context.stroke();
-          context.restore();
-        }
+        const along = width * (mobile ? 0.62 : 0.9) + frame.slide * blade * 0.22;
+        let pivotX = along;
+        let pivotY = CUT_LEFT * height + ((CUT_RIGHT - CUT_LEFT) * height * pivotX) / width;
+        const handle = SHEAR_HANDLE * scale;
+        const handleX = Math.cos(angle);
+        const handleY = Math.sin(angle);
+        const ringReach = handle * 0.95;
+        const ringRadius = handle * 0.36;
+        const screenX = rect.left + pivotX;
+        const screenY = rect.top + pivotY;
+        const ringRight = screenX + handleX * ringReach + ringRadius;
+        const ringLeft = screenX + handleX * ringReach - ringRadius;
+        const ringTop = screenY + handleY * ringReach - ringRadius;
+        const tipX = screenX - handleX * blade;
+        const margin = 14;
+        if (ringRight > window.innerWidth - margin) pivotX -= ringRight - (window.innerWidth - margin);
+        if (ringLeft < margin) pivotX += margin - ringLeft;
+        if (tipX < margin) pivotX += margin - tipX;
+        if (ringTop < margin) pivotY += margin - ringTop;
+        pivotY = Math.min(height * 0.9, Math.max(height * 0.12, pivotY));
 
-        const pivotX = width + blade * 0.04 + frame.slide * blade * 0.5;
-        const pivotY = CUT_LEFT * height + ((CUT_RIGHT - CUT_LEFT) * height * pivotX) / width;
         drawBarberShears(context, {
-          x: bleedLeft + pivotX,
-          y: bleedY + pivotY,
+          x: bleed + pivotX,
+          y: bleed + pivotY,
           angle,
           open: frame.open,
-          length: blade,
-          alpha: frame.alpha,
-          lite: mobile,
+          scale,
+          alpha: shear.complete ? frame.alpha : 0,
         });
       }
 
