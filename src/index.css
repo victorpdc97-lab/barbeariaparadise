@@ -227,3 +227,93 @@
     @apply bg-foreground;
   }
 }
+
+/* Hero: tesoura de barbeiro ambiente, atrás do texto.
+   Os PNGs têm as pontas viradas para a esquerda; o pivô fica em ~(935, 636) px do sprite. */
+.hero-shears {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  --shears-scale: 0.2;
+}
+
+.hero-shears__track {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: heroShearsDrift 52s linear 1.5s infinite;
+  will-change: transform, opacity;
+}
+
+.hero-shears__body {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: rotate(-7deg) scale(var(--shears-scale));
+}
+
+.hero-shears__half {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  user-select: none;
+  filter: grayscale(1) brightness(1.7) blur(5px);
+  will-change: transform;
+}
+
+.hero-shears__half--finger {
+  left: -935px;
+  top: -635px;
+  transform-origin: 935px 635px;
+  transform: rotate(-14deg);
+  animation: heroShearsFinger 4.2s ease-in-out infinite alternate;
+}
+
+.hero-shears__half--thumb {
+  left: -934px;
+  top: -637px;
+  transform-origin: 934px 637px;
+  transform: rotate(14deg);
+  animation: heroShearsThumb 4.2s ease-in-out infinite alternate;
+}
+
+/* Uma passagem lenta da direita para a esquerda (~34s) e depois ~18s de pausa. */
+@keyframes heroShearsDrift {
+  0% { transform: translate3d(114%, 32%, 0); opacity: 0; }
+  5% { opacity: 0.26; }
+  60% { opacity: 0.26; }
+  65% { transform: translate3d(-14%, 45%, 0); opacity: 0; }
+  100% { transform: translate3d(-14%, 45%, 0); opacity: 0; }
+}
+
+@keyframes heroShearsFinger {
+  from { transform: rotate(-7deg); }
+  to { transform: rotate(-21deg); }
+}
+
+@keyframes heroShearsThumb {
+  from { transform: rotate(7deg); }
+  to { transform: rotate(21deg); }
+}
+
+@media (min-width: 768px) {
+  .hero-shears {
+    --shears-scale: 0.36;
+  }
+}
+
+/* Sem movimento: tesoura parada, longe do texto. */
+@media (prefers-reduced-motion: reduce) {
+  .hero-shears__track {
+    animation: none;
+    opacity: 0.18;
+    transform: translate3d(72%, 30%, 0);
+    will-change: auto;
+  }
+
+  .hero-shears__half {
+    animation: none;
+    will-change: auto;
+  }
+}
