@@ -1,14 +1,13 @@
 import { AnimatedText } from "@/components/ui/animated-underline-text-one";
 import { ParticleButton } from "@/components/ui/particle-button";
-import SpiralAnimation from "@/components/SpiralAnimation";
+import BarbershopAtmosphere from "@/components/BarbershopAtmosphere";
 
 const HeroSection = () => {
 
   return (
     <section className="relative min-h-screen flex items-end overflow-hidden">
-      {/* Spiral Animation Background */}
-      <div className="absolute inset-0">
-        <SpiralAnimation />
+      <div className="absolute inset-0 bg-[#1f1c18]">
+        <BarbershopAtmosphere />
       </div>
 
       {/* Gradient Overlay */}
