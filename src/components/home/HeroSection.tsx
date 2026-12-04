@@ -1,12 +1,13 @@
 import { AnimatedText } from "@/components/ui/animated-underline-text-one";
 import { ParticleButton } from "@/components/ui/particle-button";
 import BarbershopAtmosphere from "@/components/BarbershopAtmosphere";
+import HeadlineCut from "@/components/home/HeadlineCut";
 
 const HeroSection = () => {
 
   return (
     <section className="relative min-h-screen flex items-end overflow-hidden">
-      <div className="absolute inset-0 bg-[#1f1c18]">
+      <div className="absolute inset-0 bg-[#111111]">
         <BarbershopAtmosphere />
       </div>
 
@@ -18,15 +19,17 @@ const HeroSection = () => {
         <div className="max-w-2xl">
           <div className="gold-line mb-6 animate-fade-up" />
           
-          <h1 className="headline-hero text-white mb-6 animate-fade-up delay-100">
-            Sua melhor<br />
-            <AnimatedText
-              text="versão"
-              textClassName="italic text-white/90"
-              underlineClassName="h-3 text-white/70"
-              underlineDuration={1.5}
-            />
-          </h1>
+          <HeadlineCut>
+            <h1 className="headline-hero text-white mb-6 animate-fade-up delay-100">
+              Sua melhor<br />
+              <AnimatedText
+                text="versão"
+                textClassName="italic text-white/90"
+                underlineClassName="h-3 text-white/70"
+                underlineDuration={1.5}
+              />
+            </h1>
+          </HeadlineCut>
           
           <p className="text-base md:text-lg text-white/70 max-w-lg mb-10 animate-fade-up delay-200 leading-relaxed">
             Onde tradição e modernidade se encontram. Experiência única em cortes 
