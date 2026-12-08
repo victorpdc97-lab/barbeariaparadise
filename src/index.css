@@ -228,92 +228,93 @@
   }
 }
 
-/* Hero: tesoura de barbeiro ambiente, atrás do texto.
-   Os PNGs têm as pontas viradas para a esquerda; o pivô fica em ~(935, 636) px do sprite. */
+/* Hero: tesoura de barbeiro em traço fino, marca d'água no lado direito.
+   O pivô é o (0, 0) do viewBox (59.6% / 50% da caixa do SVG); as pontas apontam para a esquerda
+   no desenho e o SVG inteiro é girado no sentido anti-horário (-15° no mobile, -30° no desktop)
+   para ficar na diagonal, com os anéis dos dedos inteiros dentro do hero. */
 .hero-shears {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  --shears-scale: 0.2;
+  color: #fff;
 }
 
-.hero-shears__track {
+.hero-shears__svg {
   position: absolute;
-  inset: 0;
-  opacity: 0;
-  animation: heroShearsDrift 52s linear 1.5s infinite;
-  will-change: transform, opacity;
-}
-
-.hero-shears__body {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform: rotate(-7deg) scale(var(--shears-scale));
+  /* left/top = posição do pivô dentro do hero */
+  left: 58%;
+  top: 25%;
+  width: 440px;
+  max-width: none;
+  aspect-ratio: 990 / 400;
+  height: auto;
+  overflow: visible;
+  opacity: 0.2;
+  stroke-width: 2; /* ~1px na tela nesta escala */
+  transform-origin: 59.6% 50%;
+  transform: translate(-59.6%, -50%) rotate(-15deg);
 }
 
 .hero-shears__half {
-  position: absolute;
-  max-width: none;
-  height: auto;
-  user-select: none;
-  filter: grayscale(1) brightness(1.7) blur(5px);
-  will-change: transform;
+  transform-origin: 0 0;
+  animation: heroShearsA 11s ease-in-out 3.2s infinite;
 }
 
-.hero-shears__half--finger {
-  left: -935px;
-  top: -635px;
-  transform-origin: 935px 635px;
-  transform: rotate(-14deg);
-  animation: heroShearsFinger 4.2s ease-in-out infinite alternate;
+.hero-shears__half--a {
+  transform: rotate(9deg);
 }
 
-.hero-shears__half--thumb {
-  left: -934px;
-  top: -637px;
-  transform-origin: 934px 637px;
-  transform: rotate(14deg);
-  animation: heroShearsThumb 4.2s ease-in-out infinite alternate;
+.hero-shears__half--b {
+  transform: rotate(-9deg);
+  animation-name: heroShearsB;
 }
 
-/* Uma passagem lenta da direita para a esquerda (~34s) e depois ~18s de pausa. */
-@keyframes heroShearsDrift {
-  0% { transform: translate3d(114%, 32%, 0); opacity: 0; }
-  5% { opacity: 0.26; }
-  60% { opacity: 0.26; }
-  65% { transform: translate3d(-14%, 45%, 0); opacity: 0; }
-  100% { transform: translate3d(-14%, 45%, 0); opacity: 0; }
+/* Traço se desenhando uma única vez ao carregar (pathLength = 1). */
+.hero-shears__svg path,
+.hero-shears__svg circle {
+  animation: heroShearsDraw 2.6s cubic-bezier(0.65, 0, 0.35, 1) 0.3s backwards;
 }
 
-@keyframes heroShearsFinger {
-  from { transform: rotate(-7deg); }
-  to { transform: rotate(-21deg); }
+.hero-shears__pivot circle {
+  animation-delay: 1.6s;
+  animation-duration: 1.2s;
 }
 
-@keyframes heroShearsThumb {
-  from { transform: rotate(7deg); }
-  to { transform: rotate(21deg); }
+@keyframes heroShearsDraw {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+
+/* Abre e fecha bem devagar, uma vez a cada 11s. */
+@keyframes heroShearsA {
+  0%, 52% { transform: rotate(9deg); animation-timing-function: ease-in-out; }
+  72% { transform: rotate(3.5deg); animation-timing-function: ease-in-out; }
+  94%, 100% { transform: rotate(9deg); }
+}
+
+@keyframes heroShearsB {
+  0%, 52% { transform: rotate(-9deg); animation-timing-function: ease-in-out; }
+  72% { transform: rotate(-3.5deg); animation-timing-function: ease-in-out; }
+  94%, 100% { transform: rotate(-9deg); }
 }
 
 @media (min-width: 768px) {
-  .hero-shears {
-    --shears-scale: 0.36;
+  .hero-shears__svg {
+    left: 76%;
+    top: 42%;
+    width: min(62.5vw, 900px);
+    opacity: 0.18;
+    stroke-width: 1.15; /* ~1.2px na tela nesta escala */
+    transform: translate(-59.6%, -50%) rotate(-30deg);
   }
 }
 
-/* Sem movimento: tesoura parada, longe do texto. */
+/* Sem movimento: tesoura parada, já desenhada. */
 @media (prefers-reduced-motion: reduce) {
-  .hero-shears__track {
+  .hero-shears__half,
+  .hero-shears__svg path,
+  .hero-shears__svg circle {
     animation: none;
-    opacity: 0.18;
-    transform: translate3d(72%, 30%, 0);
-    will-change: auto;
-  }
-
-  .hero-shears__half {
-    animation: none;
-    will-change: auto;
   }
 }
