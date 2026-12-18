@@ -110,7 +110,7 @@ const faqs = [
   {
     question: "Tem número mínimo de pessoas?",
     answer:
-      "Não. Você escolhe de 1 a 10 pessoas em cada item, de forma independente. Dá para fechar só o Combo Barbearia para o noivo ou montar um pacote completo para todos os padrinhos.",
+      "Sim, a partir de 3 pessoas. O Combo Barbearia vai de 3 a 10 pessoas. Os extras opcionais podem ser escolhidos de forma independente para o noivo e os padrinhos.",
   },
   {
     question: "Com quanta antecedência preciso reservar?",
@@ -125,7 +125,7 @@ const faqs = [
   {
     question: "Posso pagar no dia?",
     answer:
-      "Não. O pagamento é antecipado e é ele que garante a data. Pode ser no Pix ou no cartão de crédito, com link enviado pela nossa equipe pelo WhatsApp. A reserva fica guardada por 48 horas aguardando o pagamento.",
+      "Não. O pagamento é antecipado e é ele que garante a data. Pode ser no Pix ou no cartão de crédito, com link enviado pela nossa equipe pelo WhatsApp.",
   },
   {
     question: "Posso cancelar ou remarcar?",
